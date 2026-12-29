@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meu Rumo</title>
+<meta name="claude:search" content="Planner pessoal em português para organizar o dia, a semana, tarefas, metas, hábitos e o trabalho, com passo a passo de cada ação agendada. Tem matriz de Eisenhower, revisão semanal, cronômetro Pomodoro e backup. Visual com efeito de vidro em azul, roxo e âmbar, com tema claro e escuro.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="fundo" aria-hidden="true"></div>
+<header class="top">
+<span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--brand)"/><stop offset="1" style="stop-color:var(--brand2)"/></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#lg)"/><path d="M23 9l-4.5 11.5-3-6-6-3z" fill="var(--amber)"/></svg><span class="nome">Meu Rumo</span></span>
+<span class="sync" id="sync" data-state="wait">Carregando…</span>
+<button type="button" class="relogio" id="pbtn" data-act="pomopanel" aria-expanded="false" aria-controls="ppanel" aria-label="Foco (Pomodoro)" title="Foco (Pomodoro)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2"/></svg><span>Foco</span><span id="ptime" hidden></span></button>
+<a class="engrenagem" id="gear" href="#config" aria-label="Configurações" title="Configurações"></a>
+</header>
+<div class="ppanel" id="ppanel" role="dialog" aria-label="Foco (Pomodoro)" hidden>
+<div class="head"><h2>Foco (Pomodoro)</h2><span class="muted" id="pmode">Hora de focar</span></div>
+<span class="timer" id="pomo">25:00</span>
+<div class="row"><button type="button" class="primary" data-act="pomo" id="pgo">Começar</button><button type="button" data-act="pomo-reset">Zerar</button></div>
+<div class="row"><label class="f">Foco (min)<input type="number" min="1" max="120" id="cf" data-field="focus" value="25"></label><label class="f">Pausa (min)<input type="number" min="1" max="60" id="cp" data-field="pause" value="5"></label></div>
+</div>
+<div class="shell">
+<nav id="nav" aria-label="Telas"></nav>
+<main>
+<form class="capture" id="capture"><input id="cap" aria-label="Anotar na caixa de entrada" placeholder="Anotar algo para organizar depois" autocomplete="off"><button class="primary">Anotar</button></form>
+<div id="view"></div>
+</main>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script src="script.js"></script>
+</body>
+</html>
