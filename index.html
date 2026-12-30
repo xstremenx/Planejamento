@@ -4,35 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Meu Rumo</title>
-<meta name="claude:search" content="Planner pessoal em português para organizar o dia, a semana, tarefas, metas, hábitos e o trabalho, com passo a passo de cada ação agendada. Tem matriz de Eisenhower, revisão semanal, cronômetro Pomodoro e backup. Visual com efeito de vidro em azul, roxo e âmbar, com tema claro e escuro.">
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
+<meta name="description" content="Meu Rumo: planejamento pessoal do dia, da semana, tarefas, metas, hábitos e trabalho.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22lg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233d52d5%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2219%22%20fill%3D%22url%28%23lg%29%22/%3E%3Cpath%20d%3D%22M15%2049C28%2050%2024%2037%2034%2037S40%2036%2041%2035%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%224.5%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%221%208.2%22/%3E%3Cpath%20d%3D%22M42%2036C36%2029.5%2032%2024.8%2032%2020a10%2010%200%200120%200c0%204.8-4%209.5-10%2016z%22%20fill%3D%22%23ffd166%22/%3E%3Ccircle%20cx%3D%2242%22%20cy%3D%2220%22%20r%3D%224%22%20fill%3D%22%234a46da%22/%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%2249%22%20r%3D%224.5%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>try{const m=localStorage.getItem('meu-rumo-modo');if(m==='claro'||m==='escuro')document.documentElement.dataset.modo=m}catch(e){}</script>
 </head>
 <body>
-
 <div class="fundo" aria-hidden="true"></div>
 <header class="top">
-<span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--brand)"/><stop offset="1" style="stop-color:var(--brand2)"/></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#lg)"/><path d="M23 9l-4.5 11.5-3-6-6-3z" fill="var(--amber)"/></svg><span class="nome">Meu Rumo</span></span>
+<a class="brand" href="#hoje" title="Ir para Hoje"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d52d5"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="64" height="64" rx="19" fill="url(#lg)"/><path d="M15 49C28 50 24 37 34 37S40 36 41 35" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1 8.2"/><path d="M42 36C36 29.5 32 24.8 32 20a10 10 0 0120 0c0 4.8-4 9.5-10 16z" fill="#ffd166"/><circle cx="42" cy="20" r="4" fill="#4a46da"/><circle cx="15" cy="49" r="4.5" fill="#fff"/></svg><span class="nome">Meu Rumo</span></a>
 <span class="sync" id="sync" data-state="wait">Carregando…</span>
-<button type="button" class="relogio" id="pbtn" data-act="pomopanel" aria-expanded="false" aria-controls="ppanel" aria-label="Foco (Pomodoro)" title="Foco (Pomodoro)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2"/></svg><span>Foco</span><span id="ptime" hidden></span></button>
-<a class="engrenagem" id="gear" href="#config" aria-label="Configurações" title="Configurações"></a>
+<button type="button" class="relogio" id="pbtn" data-act="pomopanel" aria-expanded="false" aria-controls="ppanel" aria-label="Foco (Pomodoro)" title="Foco (Pomodoro)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2"/></svg><span>Foco</span><span id="ptime" hidden></span></button>
 </header>
 <div class="ppanel" id="ppanel" role="dialog" aria-label="Foco (Pomodoro)" hidden>
 <div class="head"><h2>Foco (Pomodoro)</h2><span class="muted" id="pmode">Hora de focar</span></div>
-<span class="timer" id="pomo">25:00</span>
+<div class="pring" id="pring"><span><span class="timer" id="pomo">25:00</span></span></div>
+<div class="row" role="group" aria-label="Duração pronta"><button type="button" data-act="preset" data-f="25" data-p="5">25 / 5</button><button type="button" data-act="preset" data-f="50" data-p="10">50 / 10</button></div>
 <div class="row"><button type="button" class="primary" data-act="pomo" id="pgo">Começar</button><button type="button" data-act="pomo-reset">Zerar</button></div>
 <div class="row"><label class="f">Foco (min)<input type="number" min="1" max="120" id="cf" data-field="focus" value="25"></label><label class="f">Pausa (min)<input type="number" min="1" max="60" id="cp" data-field="pause" value="5"></label></div>
+<p class="muted" id="phoje"></p>
 </div>
+<div class="abas"><nav id="nav" aria-label="Telas"></nav></div>
+<button type="button" class="ver-menu" id="vermenu" aria-controls="nav" aria-expanded="false" aria-label="Menu" title="Menu"><svg class="i ic-abre" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i ic-fecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <div class="shell">
-<nav id="nav" aria-label="Telas"></nav>
 <main>
-<form class="capture" id="capture"><input id="cap" aria-label="Anotar na caixa de entrada" placeholder="Anotar algo para organizar depois" autocomplete="off"><button class="primary">Anotar</button></form>
+<form class="capture" id="capture"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><input id="cap" aria-label="Anotar na caixa de entrada" placeholder="Anotar algo para organizar depois" autocomplete="off"><button class="primary">Anotar</button></form>
 <div id="view"></div>
 </main>
 </div>
 <div id="toast" role="status" hidden></div>
-
 <script src="script.js"></script>
 </body>
 </html>
