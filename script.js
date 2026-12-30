@@ -44,7 +44,7 @@ async function flush(id){
 function write(id,v){
   if(!ready){toast('Aguarde a sincronização terminar.');return false}
   v?items.set(id,v):items.delete(id);
-  mudou();
+  mudou();escritas++;
   if(col){pending.set(id,v);flush(id)}else saveLocal();
   return true;
 }
@@ -62,14 +62,7 @@ async function boot(){
   if(db&&me){
     col=db.collection('data/users/'+me);
     const slow=setTimeout(()=>{setSync('Sem acesso aos dados ainda','err');semResposta=true;render()},10000);
-    col.onSnapshot(s=>{
-      items.clear();
-      s.docs.forEach(d=>items.set(d.id,{...d.data(),id:d.id}));
-      pending.forEach((v,id)=>v?items.set(id,v):items.delete(id));
-      mudou();
-      if(!s.metadata.fromCache){ready=true;clearTimeout(slow);setSync('Sincronizado','ok')}
-      agendar();
-    },()=>{clearTimeout(slow);setSync('Sem conexão com os dados','err');toast('Recarregue a página para tentar de novo.');semResposta=true;render()});
+    ouvir(slow);
   }else{
     try{JSON.parse(localStorage.getItem(KEY)||'[]').forEach(i=>items.set(i.id,i))}catch(e){}
     mudou();
@@ -77,6 +70,97 @@ async function boot(){
   }
 }
 function setSync(text,state){const el=$('sync');el.textContent=text;el.title=text;el.dataset.state=state}
+
+/* ---------- sincronização ---------- */
+// as mudanças chegam na hora pela assinatura; a conferência a cada 5 minutos é a garantia
+const INTERVALO=300000;
+let escritas=0,caiu='',conferindo=false,conferido=0;
+function chegou(s){
+  items.clear();
+  s.docs.forEach(d=>items.set(d.id,{...d.data(),id:d.id}));
+  pending.forEach((v,id)=>v?items.set(id,v):items.delete(id));
+  mudou();
+  if(!s.metadata.fromCache){ready=true;conferido=Date.now();setSync('Sincronizado','ok')}
+  agendar();
+}
+function ouvir(slow){
+  caiu='';
+  col.onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(slow);chegou(s)},e=>{
+    caiu=e?.code||'unavailable';clearTimeout(slow);setSync('Sem conexão com os dados','err');
+    if(!ready)toast('Recarregue a página para tentar de novo.');
+    semResposta=true;render();
+  });
+}
+async function conferir(){
+  if(!col||conferindo)return;
+  if(caiu){if(caiu!=='revoked')ouvir();return}
+  if(pending.size)return; // ainda enviando: o que está na tela é o mais novo
+  const antes=escritas;conferindo=true;
+  try{
+    const s=await col.get();
+    if(antes===escritas&&!s.metadata.fromCache)chegou(s);
+  }catch(e){setSync('Sem conexão agora','wait')}
+  conferindo=false;
+}
+/* ao fechar ou sair do app, grava o texto que ainda estava esperando */
+function salvarPendentes(){
+  timers.forEach(([t,el])=>{clearTimeout(t);saveField(el)});
+  timers.clear();
+}
+setInterval(conferir,INTERVALO);
+addEventListener('online',conferir);
+addEventListener('pagehide',salvarPendentes);
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden')salvarPendentes();
+  else if(Date.now()-conferido>60000)conferir();
+});
+
+/* ---------- app instalado ---------- */
+const LINK='https://claude.ai/artifact/JffRH8dFdhxG3ru1QCC4uY';
+let desktop=null,instalar=''; // '', 'app' (já está nele), 'available', 'installed' ou 'unavailable'
+/* o ícone do app é o mesmo desenho que fica ao lado do nome */
+function iconeDoApp(){
+  const svg=document.querySelector('.brand svg').cloneNode(true);
+  svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.setAttribute('width',256);svg.setAttribute('height',256);
+  const img=new Image();
+  img.onload=()=>{
+    const c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(img,0,0,256,256);
+    desktop.app.dock.setIcon(c.toDataURL('image/png'))?.catch(()=>{});
+  };
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+}
+async function atalho(){
+  try{
+    desktop=await window.claude?.use?.('desktop')||null;
+    if(desktop?.app){instalar='app';iconeDoApp()}
+    else instalar=await desktop?.install?.state()||'unavailable';
+  }catch(e){instalar='unavailable'}
+  if(current()==='config')render();
+}
+async function instalarApp(){
+  const r=await desktop.install.request().catch(()=>'failed');
+  if(r==='installed'){instalar='installed';toast('Instalando o app.')}
+  else if(r!=='cancelled')toast('Não consegui instalar. Use o menu do app no Claude: Install as app.');
+  render();
+}
+async function copiarLink(){
+  try{await navigator.clipboard.writeText(LINK);toast('Link copiado.')}
+  catch(e){st.verLink=true;render()} // sem acesso à área de transferência: mostra o link para copiar à mão
+}
+/* curto de propósito: no computador todos os cartões de Configurações têm a mesma altura */
+function cartaoApp(){
+  if(!window.claude)return'';
+  const computador={app:'Você está no app instalado.',
+    available:'No computador, instale para abrir em janela própria.',
+    installed:'O app já está instalado neste computador.'}[instalar]
+    ||'No computador: no Claude, clique no nome do app e em Install as app.';
+  const celular='No celular, abra o link no navegador e toque em “Adicionar à tela inicial” (iPhone: em Compartilhar).';
+  const hora=conferido?new Date(conferido).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+  const sinc=col?` Sincroniza na hora e confere a cada 5 min${hora?' (última: '+hora+')':''}.`:'';
+  const botao=instalar==='available'?'<button class="primary" data-act="instalar">Instalar no computador</button>'
+    :instalar==='installed'&&desktop.install.open?'<button class="primary" data-act="abrirapp">Abrir o app</button>':'';
+  return`<section class="card wide">${tit('app','Aplicativo',1)}${empty(computador+' '+celular+sinc)}<div class="chips">${botao}<button class="chip" data-act="copiarlink">Copiar link</button></div>${st.verLink?`<div class="muted" style="user-select:all;overflow-wrap:anywhere">${LINK}</div>`:''}</section>`;
+}
 
 /* ---------- tema ---------- */
 function setMode(m){
@@ -119,7 +203,7 @@ metas:['Metas','M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM1
 habitos:['Hábitos','M20 12a8 8 0 11-3-6.2M20 4v4h-4M8 12l3 3 5-6'],
 trabalho:['Trabalho','M4 8h16v12H4zM9 8V5h6v3M4 13h16'],
 config:['Configurações','M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z']};
-const st={week:0,sweek:0,month:0,work:'',newTab:false,open:null,past:false,review:false,proj:'',armed:null,exportText:'',done:false,goal:null,range:7};
+const st={week:0,sweek:0,month:0,work:'',newTab:false,open:null,past:false,review:false,proj:'',armed:null,exportText:'',done:false,goal:null,range:7,verLink:false};
 const current=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'hoje'};
 
 /* ---------- peças ---------- */
@@ -129,7 +213,7 @@ const due=d=>{if(!d)return'';const t=today();return`<span class="tag ${d<t?'late
 const taskRow=(t,extra='')=>`<div class="row" data-r="t-${t.id}"><input type="checkbox" id="c-${t.id}" data-act="toggle" data-id="${t.id}" ${t.done?'checked':''} aria-label="Concluir"><span class="grow ${t.done?'done':''}">${esc(t.title)}${due(t.due)}${t.proj?`<span class="tag">${esc(t.proj)}</span>`:''}${t.tag?`<span class="tag">#${esc(t.tag)}</span>`:''}</span>${extra}${delBtn(t.id)}</div>`;
 const dayItems=date=>[...all('event').filter(e=>e.date===date).map(e=>({...e,start:e.time})),...all('block').filter(b=>b.date===date)].sort((a,b)=>(a.start||'').localeCompare(b.start||''));
 const agendaRow=e=>`<div class="row" data-r="a-${e.id}"><b style="min-width:3.2em;font-variant-numeric:tabular-nums">${esc(e.start||'—')}</b><span class="grow">${esc(e.title)}${e.end?` <span class="muted">até ${esc(e.end)}</span>`:''}${tabTag(e)}</span>${delBtn(e.id)}</div>`;
-const ICONS={menu:'M4 7h16M4 12h16M4 17h16',flag:'M5 21V4M5 4h11l-2 4 2 4H5',cal:'M4 6h16v14H4zM4 10h16M9 3v5M15 3v5',rep:'M20 12a8 8 0 11-3-6.2M20 4v4h-4M8 12l3 3 5-6',clock:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',moon:'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',play:'M8 5l11 7-11 7z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',bars:'M5 20V10M12 20V4M19 20v-7',check:'M4 12l5 5L20 6',note:'M6 3h9l3 3v15H6zM9 11h6M9 15h6',plus:'M12 5v14M5 12h14',target:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 12h.01'};
+const ICONS={menu:'M4 7h16M4 12h16M4 17h16',app:'M7 3h10v18H7zM11 18h2',flag:'M5 21V4M5 4h11l-2 4 2 4H5',cal:'M4 6h16v14H4zM4 10h16M9 3v5M15 3v5',rep:'M20 12a8 8 0 11-3-6.2M20 4v4h-4M8 12l3 3 5-6',clock:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',moon:'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',play:'M8 5l11 7-11 7z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',bars:'M5 20V10M12 20V4M19 20v-7',check:'M4 12l5 5L20 6',note:'M6 3h9l3 3v15H6zM9 11h6M9 15h6',plus:'M12 5v14M5 12h14',target:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 12h.01'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 const tit=(icon,text,cor=0,extra='')=>`<div class="tit"><span class="ico" style="--c:var(--c${cor})">${ic(icon)}</span><h2>${text}</h2>${extra}</div>`;
 function streak(h){let d=new Date(),n=0;if(!h.log?.[iso(d)])d=addDays(d,-1);while(h.log?.[iso(d)]){n++;d=addDays(d,-1)}return n}
@@ -343,6 +427,7 @@ config(){
   return`<h1 class="hero">Configurações</h1><div class="grid">
   <section class="card wide">${tit('moon','Aparência',1)}<div class="chips" role="group" aria-label="Tema">${temas.map(([m,n,path])=>`<button class="chip" data-act="modo" data-m="${m}" aria-pressed="${cur===m}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${n}</button>`).join('')}</div>${empty('Automático segue o tema do aparelho. A escolha vale para este aparelho.')}</section>
   <section class="card wide">${tit('menu','Design do menu',3)}<div class="chips" role="group" aria-label="Design do menu">${[['arco','Arco'],['simples','Simples']].map(([m,n])=>`<button class="chip" data-act="menu" data-m="${m}" aria-pressed="${document.documentElement.dataset.menu===m}">${n}</button>`).join('')}</div>${empty('Arco: botão embaixo, à esquerda no celular e à direita no computador. Simples: barra embaixo no celular e abas no topo no computador. '+(col?'Vale para todos os seus aparelhos.':'Vale para este aparelho.'))}</section>
+  ${cartaoApp()}
   <section class="card">${tit('note','Exportar',0)}${empty('Baixe uma cópia de tudo o que você registrou.')}<div><button class="primary" data-act="export">Exportar backup</button></div>${st.exportText?`<textarea readonly aria-label="Backup em texto">${esc(st.exportText)}</textarea>${empty('Copie o texto e guarde em um arquivo .json.')}`:''}</section>
   <section class="card">${tit('plus','Importar',2)}${empty('Os itens do arquivo são somados aos atuais. Itens iguais são substituídos.')}<input type="file" id="imp" accept=".json,application/json" data-field="import" aria-label="Arquivo de backup"></section></div>`;
 }};
@@ -542,7 +627,10 @@ const ACOES={
   },
   planok:b=>put({...registro(b.dataset.key,{k:'plan',text:''}),done:b.checked}),
   undemo:()=>{[...items.values()].filter(x=>x.ex).forEach(x=>write(x.id,null));render()},
-  export:exportar
+  export:exportar,
+  instalar:instalarApp,
+  abrirapp:()=>{desktop.install.open().catch(()=>toast('Não consegui abrir. Abra pela lista de aplicativos.'))},
+  copiarlink:copiarLink
 };
 const PEDEM_CONFIRMACAO=new Set(['del','stepdel','workdel','areadel']);
 document.addEventListener('click',e=>{
@@ -566,10 +654,14 @@ function saveField(el){
 }
 const timers=new Map();
 const TEXT=['prio','plan','review','obs','steptext','day','gps'];
-view.addEventListener('input',e=>{const el=e.target;if(!TEXT.includes(el.dataset.field))return;clearTimeout(timers.get(el.id));timers.set(el.id,setTimeout(()=>saveField(el),900))});
+view.addEventListener('input',e=>{
+  const el=e.target;if(!TEXT.includes(el.dataset.field))return;
+  clearTimeout(timers.get(el.id)?.[0]);
+  timers.set(el.id,[setTimeout(()=>{timers.delete(el.id);saveField(el)},900),el]);
+});
 view.addEventListener('change',async e=>{
   const el=e.target,{field,id}=el.dataset;if(!field)return;
-  if(TEXT.includes(field)){clearTimeout(timers.get(el.id));saveField(el)}
+  if(TEXT.includes(field)){clearTimeout(timers.get(el.id)?.[0]);timers.delete(el.id);saveField(el)}
   else if(field==='work'){const x=get(id);if(x)put({...x,work:el.value})}
   else if(field==='quad'){const x=get(id);if(x)put({...x,quad:+el.value||0})}
   else if(field==='pct'){const x=get(id);if(x)put({...x,pct:+el.value})}
@@ -637,7 +729,7 @@ $('ppanel').addEventListener('change',e=>{
 });
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ppanel').hidden){showPomo(false);$('pbtn').focus()}});
 addEventListener('hashchange',()=>{st.armed=null;st.goal=null;showPomo(false);limpar(view);entrar();render();scrollTo(0,0)});
-render();boot();
+render();boot();atalho();
 })();
 // menu flutuante e barra: abre, fecha e, no arco, segue o dedo (soltar abre a opção)
 (()=>{const btn=document.getElementById('vermenu'),nav=document.getElementById('nav'),corpo=document.body,raiz=document.documentElement;
