@@ -241,51 +241,95 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* telas grandes: abas no topo */
-@media (min-width:761px){
- .top{margin-bottom:0}
- #vermenu{display:none}
- .abas{position:sticky;top:calc(62px + env(safe-area-inset-top,0px));z-index:19;margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 8px calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid transparent}
- body.rolou .top{border-bottom-color:transparent}
- body.rolou .abas{background:var(--solid);border-bottom-color:var(--line)}
- nav,body.menu-oculto nav{position:static;flex-direction:row;width:max-content;max-width:100%;max-height:none;margin:0 auto;padding:5px;border-radius:99px;box-shadow:var(--shadow);overflow-x:auto;opacity:1;visibility:visible;transform:none;transition:none}
- nav a{flex:none;gap:7px;padding:10px 18px;border-radius:99px;white-space:nowrap}
-}
-@media (min-width:761px) and (max-width:939px){
- nav a{padding:9px 12px;font-size:.88rem}
- nav svg.i{display:none}
+:root[data-nav=abas] .top{margin-bottom:0}
+:root[data-nav=abas] .abas{position:sticky;top:calc(62px + env(safe-area-inset-top,0px));z-index:19;margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 8px calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid transparent}
+:root[data-nav=abas] body.rolou .top{border-bottom-color:transparent}
+:root[data-nav=abas] body.rolou .abas{background:var(--solid);border-bottom-color:var(--line)}
+:root[data-nav=abas] nav,:root[data-nav=abas] body.menu-oculto nav{position:static;flex-direction:row;width:max-content;max-width:100%;max-height:none;margin:0 auto;padding:5px;border-radius:99px;box-shadow:var(--shadow);overflow-x:auto;opacity:1;visibility:visible;transform:none;transition:none}
+:root[data-nav=abas] nav a{flex:none;gap:7px;padding:10px 18px;border-radius:99px;white-space:nowrap}
+@media (max-width:939px){
+:root[data-nav=abas] nav a{padding:9px 12px;font-size:.88rem}
+:root[data-nav=abas] nav svg.i{display:none}
 }
 
-/* telas pequenas: botão flutuante e menu perto do polegar */
+/* arco: botão flutuante à esquerda e meio arco em volta dele */
 .brand{color:inherit;text-decoration:none}
 #vermenu .ic-fecha,#vermenu[aria-expanded="true"] .ic-abre{display:none}
 #vermenu[aria-expanded="true"] .ic-fecha{display:block}
-@media (max-width:760px){
- #vermenu{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;z-index:23;box-shadow:var(--shadow-up)}
- #vermenu svg.i{width:26px;height:26px}
- /* meio arco de 90 graus em volta do botão */
- nav{top:auto;right:calc(max(16px,env(safe-area-inset-right,0px)) - 6px);bottom:calc(12px + env(safe-area-inset-bottom,0px));display:block;width:282px;height:282px;max-width:none;max-height:none;overflow:visible;padding:0;background:none;border:0;border-radius:0;box-shadow:none;pointer-events:none;transform-origin:246px 246px;filter:drop-shadow(0 0 1px rgba(110,110,220,.5)) drop-shadow(0 8px 18px rgba(30,24,90,.24))}
- body.menu-oculto nav{transform:scale(.6) rotate(20deg)}
- nav::before{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--solid) 90%,var(--brand));pointer-events:auto;clip-path:path("M0 246A246 246 0 0 1 246 0A36 36 0 0 1 246 72A174 174 0 0 0 72 246A36 36 0 0 1 0 246Z")}
- nav a{position:absolute;width:60px;height:60px;padding:0;flex-direction:column;justify-content:center;gap:3px;border-radius:50%;background:var(--brand-soft);font-size:.64rem;pointer-events:auto}
- nav a[href="#hoje"]{display:none}
- nav a[href="#config"] span{font-size:0}
- nav a[href="#config"] span::after{content:"Ajustes";font-size:.64rem}
- nav a[href="#semana"]{left:216px;top:6px}
- nav a[href="#tarefas"]{left:151px;top:16px}
- nav a[href="#metas"]{left:93px;top:46px}
- nav a[href="#habitos"]{left:46px;top:93px}
- nav a[href="#trabalho"]{left:16px;top:151px}
- nav a[href="#config"]{left:6px;top:216px}
- /* roxo só em volta da opção sob o dedo */
- nav::before{z-index:0}
- nav a,nav a[aria-current]{z-index:2;color:var(--ink);background:var(--brand-soft);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent;transition:color .14s,background .14s,box-shadow .14s,transform .14s}
- nav,#vermenu{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
- nav[data-sel="semana"] a[href="#semana"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
- nav[data-sel="tarefas"] a[href="#tarefas"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
- nav[data-sel="metas"] a[href="#metas"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
- nav[data-sel="habitos"] a[href="#habitos"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
- nav[data-sel="trabalho"] a[href="#trabalho"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
- nav[data-sel="config"] a[href="#config"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
- .shell{padding-bottom:100px}
- #toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
-}
+:root:not([data-nav=arco]) #vermenu{display:none}
+:root[data-nav=arco] #vermenu{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;z-index:23;box-shadow:var(--shadow-up)}
+:root[data-nav=arco] #vermenu svg.i{width:26px;height:26px}
+/* meio arco de 90 graus em volta do botão */
+:root[data-nav=arco] nav{top:auto;right:auto;left:calc(max(16px,env(safe-area-inset-left,0px)) - 6px);bottom:calc(12px + env(safe-area-inset-bottom,0px));display:block;width:282px;height:282px;max-width:none;max-height:none;overflow:visible;padding:0;background:none;border:0;border-radius:0;box-shadow:none;pointer-events:none;transform-origin:36px 246px;filter:drop-shadow(0 0 1px rgba(110,110,220,.5)) drop-shadow(0 8px 18px rgba(30,24,90,.24))}
+:root[data-nav=arco] body.menu-oculto nav{transform:scale(.6) rotate(-20deg)}
+:root[data-nav=arco] nav::before{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--solid) 90%,var(--brand));pointer-events:auto;clip-path:path("M282 246A246 246 0 0 0 36 0A36 36 0 0 0 36 72A174 174 0 0 1 210 246A36 36 0 0 0 282 246Z")}
+:root[data-nav=arco] nav a{position:absolute;width:60px;height:60px;padding:0;flex-direction:column;justify-content:center;gap:3px;border-radius:50%;background:var(--brand-soft);font-size:.64rem;pointer-events:auto}
+:root[data-nav=arco] nav a[href="#hoje"]{display:none}
+:root[data-nav=arco] nav a[href="#config"] span{font-size:0}
+:root[data-nav=arco] nav a[href="#config"] span::after{content:"Ajustes";font-size:.64rem}
+:root[data-nav=arco] nav a[href="#semana"]{left:6px;top:6px}
+:root[data-nav=arco] nav a[href="#tarefas"]{left:71px;top:16px}
+:root[data-nav=arco] nav a[href="#metas"]{left:129px;top:46px}
+:root[data-nav=arco] nav a[href="#habitos"]{left:176px;top:93px}
+:root[data-nav=arco] nav a[href="#trabalho"]{left:206px;top:151px}
+:root[data-nav=arco] nav a[href="#config"]{left:216px;top:216px}
+/* roxo só em volta da opção sob o dedo */
+:root[data-nav=arco] nav::before{z-index:0}
+:root[data-nav=arco] nav a,:root[data-nav=arco] nav a[aria-current]{z-index:2;color:var(--ink);background:var(--brand-soft);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent;transition:color .14s,background .14s,box-shadow .14s,transform .14s}
+:root[data-nav=arco] nav,:root[data-nav=arco] #vermenu{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+:root[data-nav=arco] nav[data-sel="semana"] a[href="#semana"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
+:root[data-nav=arco] nav[data-sel="tarefas"] a[href="#tarefas"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
+:root[data-nav=arco] nav[data-sel="metas"] a[href="#metas"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
+:root[data-nav=arco] nav[data-sel="habitos"] a[href="#habitos"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
+:root[data-nav=arco] nav[data-sel="trabalho"] a[href="#trabalho"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
+:root[data-nav=arco] nav[data-sel="config"] a[href="#config"]{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 0 0 3px var(--brand2),0 8px 16px rgba(74,40,170,.35);transform:scale(1.05)}
+:root[data-nav=arco] .shell{padding-bottom:100px}
+:root[data-nav=arco] #toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+/* no computador o arco fica à direita */
+:root[data-nav=arco][data-lado=dir] #vermenu{left:auto;right:max(16px,env(safe-area-inset-right,0px))}
+:root[data-nav=arco][data-lado=dir] nav{left:auto;right:calc(max(16px,env(safe-area-inset-right,0px)) - 6px);transform-origin:246px 246px}
+:root[data-nav=arco][data-lado=dir] body.menu-oculto nav{transform:scale(.6) rotate(20deg)}
+:root[data-nav=arco][data-lado=dir] nav::before{clip-path:path("M0 246A246 246 0 0 1 246 0A36 36 0 0 1 246 72A174 174 0 0 0 72 246A36 36 0 0 1 0 246Z")}
+:root[data-nav=arco][data-lado=dir] nav a[href="#semana"]{left:216px}
+:root[data-nav=arco][data-lado=dir] nav a[href="#tarefas"]{left:151px}
+:root[data-nav=arco][data-lado=dir] nav a[href="#metas"]{left:93px}
+:root[data-nav=arco][data-lado=dir] nav a[href="#habitos"]{left:46px}
+:root[data-nav=arco][data-lado=dir] nav a[href="#trabalho"]{left:16px}
+:root[data-nav=arco][data-lado=dir] nav a[href="#config"]{left:6px}
+@media (hover:hover){:root[data-nav=arco] nav a:hover{box-shadow:0 0 0 2px var(--brand2)}}
+
+/* simples no celular: barra embaixo, na largura toda */
+:root[data-nav=barra] #vermenu{display:none}
+:root[data-nav=barra] nav,:root[data-nav=barra] body.menu-oculto nav{position:fixed;top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:0;padding:6px max(4px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));border:0;border-top:1px solid var(--line);border-radius:20px 20px 0 0;background:var(--solid);box-shadow:0 -8px 24px -18px rgba(30,24,90,.4);opacity:1;visibility:visible;transform:none;transition:none}
+:root[data-nav=barra] nav a{flex-direction:column;justify-content:center;gap:3px;min-width:0;min-height:50px;padding:5px 0;border-radius:14px;font-size:.62rem;white-space:nowrap}
+:root[data-nav=barra] nav a[href="#config"] span{font-size:0}
+:root[data-nav=barra] nav a[href="#config"] span::after{content:"Ajustes";font-size:.62rem}
+:root[data-nav=barra] nav svg.i{width:21px;height:21px}
+:root[data-nav=barra] .shell{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+:root[data-nav=barra] #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+
+/* tela de escolha do design */
+body.escolhendo{overflow:hidden}
+.escolha{position:fixed;inset:0;z-index:40;display:flex;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.escolha .caixa{margin:auto;width:min(720px,100%);padding:22px;text-align:center;background:var(--solid);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow-up)}
+.escolha .caixa:focus{outline:none}
+.escolha h2{margin:0;font-size:1.4rem}
+.escolha .caixa>p{margin:2px 0 16px;color:var(--muted)}
+.opcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.opcao{display:flex;flex-direction:column;align-items:center;gap:7px;padding:16px 12px;border-radius:22px;border:2px solid var(--line);background:var(--field);white-space:normal;text-align:center}
+.opcao:hover:not(:disabled),.opcao:focus-visible{border-color:var(--brand2)}
+.telas{display:flex;align-items:flex-end;justify-content:center;gap:12px;width:100%}
+.telas>span{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.telas small{font-size:.7rem;color:var(--muted)}
+.telas .fone{width:64px;height:auto}
+.telas .pc{width:150px;max-width:100%;height:auto}
+.telas .quadro{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.telas .bloco{fill:var(--brand-soft)}
+.telas .cartao{fill:var(--solid);stroke:var(--line)}
+.telas .faixa{fill:color-mix(in srgb,var(--brand) 24%,var(--solid))}
+.telas .ponto{fill:var(--brand)}
+.telas .botao{fill:var(--brand2)}
+.opcao b{font-size:1.1rem}
+.opcao .desc{font-size:.83rem;line-height:1.35;color:var(--muted)}
+.opcao .usar{margin-top:auto;padding:7px 18px;border-radius:99px;font-size:.86rem;font-weight:600;color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2))}
+@media (max-width:600px){.opcoes{grid-template-columns:minmax(0,1fr);gap:10px}.escolha .caixa{padding:16px 12px}.opcao{gap:5px;padding:11px 10px}.telas .fone{width:52px}.telas .pc{width:122px}}
