@@ -16,10 +16,9 @@ const fmt=(s,o={day:'2-digit',month:'2-digit'})=>{
   return isNaN(d)?'Invalid Date':formatos.get(chave).format(d);
 };
 const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));const y=t.getUTCFullYear();return{year:y,week:Math.ceil(((t-Date.UTC(y,0,1))/864e5+1)/7)}};
 
 /* ---------- armazenamento ---------- */
-const items=new Map(), pending=new Map(), writing=new Set();
+const items=new Map(), pending=new Map(), writing=new Set(), fila=[];
 let col=null, ready=false, downloads=null;
 const KEY='meu-rumo-v1';
 // índice por tipo, refeito só quando os dados mudam (quem usa não altera a lista devolvida)
@@ -31,21 +30,30 @@ const all=k=>{
 };
 const get=id=>items.get(id);
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify([...items.values()]))}catch(e){toast('Não consegui salvar neste aparelho.')}}
+/* no máximo 6 gravações ao mesmo tempo: importar um backup grande não estoura o limite */
+const JUNTAS=6, OCUPADO=['resource_exhausted','unavailable'];
+const esperar=ms=>new Promise(r=>setTimeout(r,ms));
+let enviando=0;
+function enviar(id){if(writing.has(id))return;writing.add(id);fila.push(id);escoar()}
+function escoar(){while(enviando<JUNTAS&&fila.length){enviando++;flush(fila.shift())}}
 async function flush(id){
-  if(writing.has(id))return; writing.add(id);
+  let falhas=0;
   while(pending.has(id)){
     const v=pending.get(id);
-    try{ v?await col.doc(id).set(v):await col.doc(id).delete() }
-    catch(e){toast(e&&e.code==='quota_exceeded'?'Espaço cheio. Apague itens antigos.':'Não foi possível salvar. Tente de novo.')}
+    try{await(v?col.doc(id).set(v):col.doc(id).delete());falhas=0}
+    catch(e){
+      if(OCUPADO.includes(e?.code)&&++falhas<=4){await esperar(400*2**falhas+Math.random()*300);continue}
+      toast(e?.code==='quota_exceeded'?'Espaço cheio. Apague itens antigos.':'Não foi possível salvar. Tente de novo.');
+    }
     if(pending.get(id)===v)pending.delete(id);
   }
-  writing.delete(id);
+  writing.delete(id);enviando--;escoar();
 }
 function write(id,v){
   if(!ready){toast('Aguarde a sincronização terminar.');return false}
   v?items.set(id,v):items.delete(id);
   mudou();escritas++;
-  if(col){pending.set(id,v);flush(id)}else saveLocal();
+  if(col){pending.set(id,v);enviar(id)}else saveLocal();
   return true;
 }
 const put=o=>{const ok=write(o.id,o);render();return ok};
@@ -69,7 +77,7 @@ async function boot(){
     ready=true;setSync('Salvo só neste aparelho','wait');render();
   }
 }
-function setSync(text,state){const el=$('sync');el.textContent=text;el.title=text;el.dataset.state=state}
+function setSync(text,state){const el=$('sync');el.textContent=text;el.title=text;el.dataset.state=state;el.closest('.top').classList.toggle('falha',state==='err')}
 
 /* ---------- sincronização ---------- */
 // as mudanças chegam na hora pela assinatura; a conferência a cada 5 minutos é a garantia
@@ -132,7 +140,7 @@ function iconeDoApp(){
 async function atalho(){
   try{
     desktop=await window.claude?.use?.('desktop')||null;
-    if(desktop?.app){instalar='app';iconeDoApp()}
+    if(desktop?.app){instalar='app';iconeDoApp();ajustarJanela()}
     else instalar=await desktop?.install?.state()||'unavailable';
   }catch(e){instalar='unavailable'}
   if(current()==='config')render();
@@ -196,7 +204,7 @@ function setMenu(m){
 }
 
 /* ---------- estado da tela ---------- */
-const VIEWS={hoje:['Hoje','M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1.5 1.5M16.5 16.5L18 18M6 18l1.5-1.5M16.5 7.5L18 6M12 8a4 4 0 100 8 4 4 0 000-8z'],
+const VIEWS={hoje:['Início','M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5'],
 semana:['Semana','M4 6h16v14H4zM4 10h16M9 3v5M15 3v5'],
 tarefas:['Tarefas','M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2'],
 metas:['Metas','M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 12h.01'],
@@ -213,8 +221,9 @@ const due=d=>{if(!d)return'';const t=today();return`<span class="tag ${d<t?'late
 const taskRow=(t,extra='')=>`<div class="row" data-r="t-${t.id}"><input type="checkbox" id="c-${t.id}" data-act="toggle" data-id="${t.id}" ${t.done?'checked':''} aria-label="Concluir"><span class="grow ${t.done?'done':''}">${esc(t.title)}${due(t.due)}${t.proj?`<span class="tag">${esc(t.proj)}</span>`:''}${t.tag?`<span class="tag">#${esc(t.tag)}</span>`:''}</span>${extra}${delBtn(t.id)}</div>`;
 const dayItems=date=>[...all('event').filter(e=>e.date===date).map(e=>({...e,start:e.time})),...all('block').filter(b=>b.date===date)].sort((a,b)=>(a.start||'').localeCompare(b.start||''));
 const agendaRow=e=>`<div class="row" data-r="a-${e.id}"><b style="min-width:3.2em;font-variant-numeric:tabular-nums">${esc(e.start||'—')}</b><span class="grow">${esc(e.title)}${e.end?` <span class="muted">até ${esc(e.end)}</span>`:''}${tabTag(e)}</span>${delBtn(e.id)}</div>`;
-const ICONS={menu:'M4 7h16M4 12h16M4 17h16',app:'M7 3h10v18H7zM11 18h2',flag:'M5 21V4M5 4h11l-2 4 2 4H5',cal:'M4 6h16v14H4zM4 10h16M9 3v5M15 3v5',rep:'M20 12a8 8 0 11-3-6.2M20 4v4h-4M8 12l3 3 5-6',clock:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',moon:'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',play:'M8 5l11 7-11 7z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',bars:'M5 20V10M12 20V4M19 20v-7',check:'M4 12l5 5L20 6',note:'M6 3h9l3 3v15H6zM9 11h6M9 15h6',plus:'M12 5v14M5 12h14',target:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 12h.01'};
-const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+const ICONS={menu:'M4 7h16M4 12h16M4 17h16',app:'M7 3h10v18H7zM11 18h2',espera:'M7 3h10M7 21h10M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4',flag:'M5 21V4M5 4h11l-2 4 2 4H5',cal:'M4 6h16v14H4zM4 10h16M9 3v5M15 3v5',rep:'M20 12a8 8 0 11-3-6.2M20 4v4h-4M8 12l3 3 5-6',moon:'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',bars:'M5 20V10M12 20V4M19 20v-7',check:'M4 12l5 5L20 6',note:'M6 3h9l3 3v15H6zM9 11h6M9 15h6',plus:'M12 5v14M5 12h14',target:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 12h.01'};
+const icone=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ic=n=>icone(ICONS[n]);
 const tit=(icon,text,cor=0,extra='')=>`<div class="tit"><span class="ico" style="--c:var(--c${cor})">${ic(icon)}</span><h2>${text}</h2>${extra}</div>`;
 function streak(h){let d=new Date(),n=0;if(!h.log?.[iso(d)])d=addDays(d,-1);while(h.log?.[iso(d)]){n++;d=addDays(d,-1)}return n}
 function progress(g,seen=new Set()){
@@ -266,7 +275,76 @@ const pomo={end:0,left:0,mode:'foco'};
 try{Object.assign(pomo,JSON.parse(localStorage.getItem('meu-rumo-pomo')||'{}'))}catch(e){}
 const savePomo=()=>{try{localStorage.setItem('meu-rumo-pomo',JSON.stringify(pomo))}catch(e){}};
 const texto=(id,t)=>{const el=$(id);if(el.textContent!==t)el.textContent=t};
+/* trava do foco: o aplicativo continua livre para usar; o que ela evita é a
+   saída. Tela cheia, aviso ao fechar e, no app instalado no computador, a
+   janela por cima das outras. */
+const travado=()=>pomo.mode==='foco'&&pomo.end>Date.now();
+let travaAberta=false,filaJanela=Promise.resolve();
+const telaCheia=()=>{try{document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch(e){}};
+const avisarSaida=e=>{e.preventDefault();e.returnValue=''};
+/* App instalado no computador: durante o foco a janela fica por cima das outras.
+   Trocar essa opção recria a janela e recarrega a página; por isso só troca quando
+   o que está salvo é diferente (uma vez por foco) e termina o serviço depois que a
+   página volta. A posição de antes fica guardada no aparelho. */
+const JANELA='meu-rumo-janela';
+const lerJanela=()=>{try{return JSON.parse(localStorage.getItem(JANELA))||{}}catch(e){return{}}};
+const guardarJanela=v=>{try{localStorage.setItem(JANELA,JSON.stringify(v))}catch(e){}};
+function ajustarJanela(){
+  filaJanela=filaJanela.then(async()=>{
+    const w=desktop?.window;if(!w?.setOptions||!w.getOptions)return;
+    const sim=travado(),salvo=lerJanela(),pedido=sim?'foco:'+pomo.end:'livre';
+    const porCima=!!(await w.getOptions())?.options?.alwaysOnTop;
+    if(sim!==porCima&&salvo.pedido!==pedido){
+      if(sim){await desktop.permissions?.request?.(['overlay']);salvo.antes=await w.getBounds?.()}
+      guardarJanela({...salvo,pedido});
+      salvarPendentes();
+      removeEventListener('beforeunload',avisarSaida); // senão o aviso de saída impede recriar a janela
+      let r;
+      try{r=await w.setOptions(sim?{alwaysOnTop:true}:{})}
+      finally{if(!r?.reloading&&travado())addEventListener('beforeunload',avisarSaida)}
+      if(r?.reloading)return;
+    }
+    if(sim){
+      const tela=(await desktop.screen?.getAllDisplays?.())?.[0];
+      if(tela)await w.setBounds(tela.workArea);
+    }else if(salvo.antes){
+      await w.setBounds(salvo.antes);guardarJanela({pedido:'livre'});
+    }
+  }).catch(()=>{});
+}
+function travar(){
+  const sim=travado();
+  if(sim)$('trv-cheia').hidden=!document.fullscreenEnabled||!!document.fullscreenElement;
+  if(sim===travaAberta)return;
+  travaAberta=sim;
+  $('trv').hidden=!sim;$('pgo').parentElement.hidden=sim;
+  document.querySelectorAll('#ppanel [data-act=preset],#ppanel input').forEach(x=>x.disabled=sim);
+  // o aviso só existe durante o foco: fora dele a página pode voltar na hora pelo botão Voltar
+  if(sim)addEventListener('beforeunload',avisarSaida);
+  else{
+    removeEventListener('beforeunload',avisarSaida);
+    if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  }
+  ajustarJanela();
+}
+document.addEventListener('fullscreenchange',()=>travar());
+// saiu da tela cheia durante o foco: o próximo toque no aplicativo volta. Campos, listas
+// e botões que abrem algo do aparelho ficam de fora, porque a tela cheia fecharia o que abriram
+const SEM_TELA_CHEIA='input,select,textarea,label,#trv-sair,[data-act=export],[data-act=copiarlink],[data-act=instalar],[data-act=abrirapp]';
+document.addEventListener('click',e=>{if(travado()&&document.fullscreenEnabled&&!document.fullscreenElement&&!e.target.closest(SEM_TELA_CHEIA))telaCheia()},true);
+// saída de emergência: só depois de segurar por 5 segundos
+let segura=0;
+const soltar=()=>{clearTimeout(segura);segura=0;$('trv-sair').classList.remove('segurando')};
+const segurar=()=>{
+  if(segura)return;$('trv-sair').classList.add('segurando');
+  segura=setTimeout(()=>{soltar();if(travado()){comecarOuPausar();render();toast('Foco pausado.')}},5000);
+};
+$('trv-sair').addEventListener('pointerdown',segurar);
+for(const ev of ['pointerup','pointerleave','pointercancel','blur','keyup'])$('trv-sair').addEventListener(ev,soltar);
+$('trv-sair').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();segurar()}});
+$('trv-sair').addEventListener('contextmenu',e=>e.preventDefault());
 function renderPomo(){
+  travar();
   const on=!!(pomo.end||pomo.left||pomo.mode==='pausa'),resta=pomoLeft(),t=clock(resta),mode=pomo.mode==='foco'?'Hora de focar':'Pausa';
   texto('ptime',t);texto('pomo',t);texto('pmode',mode);texto('pgo',pomo.end?'Pausar':'Começar');
   $('ptime').hidden=!on;
@@ -288,36 +366,36 @@ const clock=s=>pad(Math.floor(s/60))+':'+pad(s%60);
 
 const screens={
 hoje(){
-  const t=today(),now=new Date(),w=isoWeek(now),total=isoWeek(new Date(w.year,11,28)).week;
+  const t=today(),now=new Date();
   const day=get('day-'+t)||{prios:[]},ontem=get('day-'+iso(addDays(now,-1)));
   const tasks=all('task').filter(x=>!x.done&&x.due&&x.due<=t).sort((a,b)=>a.due.localeCompare(b.due));
   const ag=dayItems(t),habits=all('habit');
   const prios=(day.prios||[]).filter(p=>p?.text),pf=prios.filter(p=>p.done).length,hf=habits.filter(h=>h.log?.[t]).length,feitos=pf+hf,meta=prios.length+habits.length,pct=meta?Math.round(feitos/meta*100):0;
   const ola=now.getHours()<12?'Bom dia':now.getHours()<18?'Boa tarde':'Boa noite';
-  const stat=(icon,cor,n,l)=>`<div class="stat"><span class="ico" style="--c:var(--c${cor})">${ic(icon)}</span><div><b>${n}</b><small>${l}</small></div></div>`;
   const week=[...Array(7)].map((_,i)=>{const d=addDays(monday(),i),k=iso(d),has=dayItems(k).length||all('task').some(x=>!x.done&&x.due===k)||all('deadline').some(x=>!x.done&&x.due===k);return`<a href="#semana" ${k===t?'aria-current="date"':''} aria-label="${fmt(k,{weekday:'long',day:'numeric',month:'long'})}${has?', com itens':''}"><small>${fmt(k,{weekday:'short'}).replace('.','')}</small><b>${d.getDate()}</b><i class="${has?'tem':''}"></i></a>`}).join('');
   const momentos=[['m','Manhã'],['t','Tarde'],['n','Noite'],['','Qualquer hora']],usa=habits.some(h=>h.momento);
   const chip=h=>`<button class="chip" data-r="c-${h.id}" data-act="habit" data-id="${h.id}" data-date="${t}" aria-pressed="${!!h.log?.[t]}">${esc(h.name)}</button>`;
   const chips=usa?momentos.map(([m,n])=>{const l=habits.filter(h=>(h.momento||'')===m);return l.length?`<span class="momento">${n}</span>${l.map(chip).join('')}`:''}).join(''):habits.map(chip).join('');
   const humor=[['bom','Rendeu bem'],['medio','Mais ou menos'],['dificil','Foi difícil']];
+  // o que está em aberto, mais o resolvido hoje (dá para desmarcar se foi sem querer)
+  const espera=all('wait').filter(x=>!x.done||x.doneAt===t).sort((a,b)=>!!a.done-!!b.done||String(a.since).localeCompare(String(b.since)));
+  const abertos=espera.filter(x=>!x.done).length;
+  const desde=d=>{const n=Math.round((parse(t)-parse(d||t))/864e5);return n>1?`há ${n} dias`:n===1?'desde ontem':'desde hoje'};
+  const waitRow=x=>`<div class="row" data-r="w-${x.id}"><input type="checkbox" id="c-${x.id}" data-act="toggle" data-id="${x.id}" ${x.done?'checked':''} aria-label="Resolvido"><div class="grow"><span class="${x.done?'done':''}">${esc(x.title)}</span><div class="sub"><span class="muted">${x.who?esc(x.who)+' · ':''}${desde(x.since)}</span>${x.done?'':`<button class="quiet" data-act="priorizar" data-id="${x.id}">Virar prioridade</button>`}</div></div>${delBtn(x.id)}</div>`;
   return`<section class="capa"><div><span class="ola">${ola}</span><h1>${esc(now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()))}</h1></div>
   <div class="anel" style="--p:${pct}" role="img" aria-label="${feitos} de ${meta} prioridades e hábitos feitos hoje"><span><b>${pct}%</b>do dia</span></div>
-  <div class="stats">${stat('flag',4,`${pf}/${prios.length}`,'prioridades')}${stat('rep',2,`${hf}/${habits.length}`,'hábitos')}${stat('clock',1,`${day.focusMin||0} min`,'em foco')}${stat('check',0,tasks.length,tasks.length===1?'pendência':'pendências')}</div>
-  <div class="strip">${week}</div>
-  <div class="ano"><span>Semana ${w.week} de ${total} de ${w.year}</span><div class="bar" aria-hidden="true"><i style="width:${Math.round(w.week/total*100)}%"></i></div></div></section>
+  <div class="strip">${week}</div></section>
   <div class="grid iguais tres">
+  <section class="card">${tit('check','Vence hoje ou atrasou',3)}<div class="list">${tasks.map(x=>taskRow(x,`<button class="quiet" data-act="adiar" data-id="${x.id}" aria-label="Passar para amanhã">Amanhã</button>`)).join('')||empty('Sem pendências com prazo.')}</div></section>
   <section class="card">${tit('flag','3 prioridades',4)}${[0,1,2].map(i=>{const p=day.prios?.[i]||{};return`<div class="row prio"><b>${i+1}</b><input type="text" id="p-${t}-${i}" data-field="prio" data-i="${i}" data-date="${t}" value="${esc(p.text)}" placeholder="O que não pode esperar" aria-label="Prioridade ${i+1}"><input type="checkbox" id="pc-${i}" data-act="prio" data-i="${i}" ${p.done?'checked':''} aria-label="Prioridade ${i+1} feita"></div>`}).join('')}${ontem?.amanha?`<p class="muted">Ontem você anotou para começar por: <b>${esc(ontem.amanha)}</b></p>`:''}</section>
+  <section class="card">${tit('espera',abertos?`Lista de espera (${abertos})`:'Lista de espera',1)}<div class="list curta">${espera.map(waitRow).join('')||empty('Nada em espera. Anote o que depende de alguém ou não é para hoje.')}</div>
+   <form class="add fim" data-form="wait"><input class="grow" id="wt-title" data-draft required placeholder="Esperando o quê?" aria-label="Item em espera"><input class="quem" id="wt-who" data-draft placeholder="De quem?" aria-label="De quem você espera"><button>Adicionar</button></form></section>
   <section class="card">${tit('cal','Compromissos',0)}<div class="list">${ag.map(agendaRow).join('')||empty('Nada marcado para hoje.')}</div>
    <form class="add fim" data-form="event"><input type="time" id="ev-time" data-draft aria-label="Hora"><input class="grow" id="ev-title" data-draft required placeholder="Novo compromisso" aria-label="Compromisso"><button>Adicionar</button></form></section>
-  <section class="card">${tit('rep','Hábitos de hoje',2)}<div class="chips">${chips||empty('Crie seu primeiro hábito na tela <a href="#habitos">Hábitos</a>.')}</div></section>
-  <section class="card">${tit('check','Vence hoje ou atrasou',3)}<div class="list">${tasks.map(x=>taskRow(x,`<button class="quiet" data-act="adiar" data-id="${x.id}" aria-label="Passar para amanhã">Amanhã</button>`)).join('')||empty('Sem pendências com prazo.')}</div></section>
-  <section class="card">${tit('clock','Foco de hoje',1)}<div class="grande">${day.focusMin||0}<small>min</small></div>
-   ${day.sessions?`<div class="bolas" role="img" aria-label="${day.sessions} sessões concluídas">${'<i></i>'.repeat(Math.min(day.sessions,16))}</div>`:''}
-   <p class="muted">${day.sessions?`${day.sessions} ${day.sessions>1?'sessões concluídas':'sessão concluída'}. Faça a pausa antes da próxima.`:'Escolha uma prioridade e trabalhe só nela por um ciclo.'}</p>
-   <button class="primary fim" data-act="focar">${pomo.end?'Ver o cronômetro':'Começar um foco'}</button></section>
   <section class="card">${tit('moon','Fechar o dia',5)}<div class="chips" role="group" aria-label="Como foi o dia">${humor.map(([v,n])=>`<button class="chip" data-act="mood" data-v="${v}" aria-pressed="${day.mood===v}">${n}</button>`).join('')}</div>
    <input id="d-bom-${t}" data-field="day" data-k="bom" data-date="${t}" value="${esc(day.bom)}" placeholder="O que funcionou hoje?" aria-label="O que funcionou hoje?">
    <input class="fim" id="d-am-${t}" data-field="day" data-k="amanha" data-date="${t}" value="${esc(day.amanha)}" placeholder="Amanhã começo por…" aria-label="Por onde começar amanhã"></section>
+  <section class="card">${tit('rep','Hábitos de hoje',2)}<div class="chips">${chips||empty('Crie seu primeiro hábito na tela <a href="#habitos">Hábitos</a>.')}</div></section>
   </div>`;
 },
 semana(){
@@ -394,12 +472,15 @@ habitos(){
 trabalho(){
   const t=today(),ws=works();
   if(st.work&&!ws.some(w=>w.id===st.work))st.work='';
-  const items=[...all('event'),...all('block'),...all('deadline'),...all('task')].filter(x=>whenOf(x)&&inWork(x,st.work)).sort((a,b)=>(whenOf(a)+timeOf(a)).localeCompare(whenOf(b)+timeOf(b)));
-  const late=items.filter(x=>!x.done&&whenOf(x)<t&&(x.k==='deadline'||x.k==='task'));
-  const next=items.filter(x=>!x.done&&whenOf(x)>=t);
-  const past=items.filter(x=>!late.includes(x)&&!next.includes(x)).reverse().slice(0,30);
+  const agenda=[...all('event'),...all('block'),...all('deadline'),...all('task')].filter(x=>whenOf(x)&&inWork(x,st.work)).sort((a,b)=>(whenOf(a)+timeOf(a)).localeCompare(whenOf(b)+timeOf(b)));
+  const late=agenda.filter(x=>!x.done&&whenOf(x)<t&&(x.k==='deadline'||x.k==='task'));
+  const next=agenda.filter(x=>!x.done&&whenOf(x)>=t);
+  const emAberto=new Set([...late,...next]);
+  const past=agenda.filter(x=>!emAberto.has(x)).reverse().slice(0,30);
   const dayName=d=>d===t?'Hoje':fmt(d,{weekday:'long',day:'2-digit',month:'2-digit'}).replace(/^./,c=>c.toUpperCase());
-  const groups=[...new Set(next.map(whenOf))].map(d=>`<h3>${esc(dayName(d))}</h3>${next.filter(x=>whenOf(x)===d).map(actCard).join('')}`).join('');
+  const porDia=new Map();
+  for(const x of next){const d=whenOf(x);porDia.has(d)?porDia.get(d).push(x):porDia.set(d,[x])}
+  const groups=[...porDia].map(([d,l])=>`<h3>${esc(dayName(d))}</h3>${l.map(actCard).join('')}`).join('');
   const start=monday(st.sweek),wk=iso(start),key=`plan-${st.work||'geral'}-${wk}`,p=get(key)||{text:''},name=ws.find(w=>w.id===st.work)?.name||'Geral';
   const others=st.work?[]:ws.map(w=>({...w,text:get(`plan-${w.id}-${wk}`)?.text})).filter(w=>w.text);
   return`<h1 class="hero">Trabalho</h1>
@@ -413,7 +494,7 @@ trabalho(){
    <input type="date" id="ac-date" data-draft required value="${t}" aria-label="Data"><input type="time" id="ac-time" data-draft aria-label="Hora"><button class="primary">Agendar</button></form></section>
   <section class="card gap">${tit('cal','Agendado',1)}
    ${late.length?`<h3 class="late">Atrasado</h3>${late.map(actCard).join('')}`:''}
-   ${groups||(late.length?'':empty('Nada agendado. O que você marcar em Hoje, Semana ou Tarefas com prazo também aparece aqui.'))}
+   ${groups||(late.length?'':empty('Nada agendado. O que você marcar em Início, Semana ou Tarefas com prazo também aparece aqui.'))}
    ${past.length?`<button class="quiet" data-act="past" aria-expanded="${st.past}">${st.past?'Ocultar':'Ver'} anteriores e concluídos (${past.length})</button>${st.past?past.map(actCard).join(''):''}`:''}</section>
   <section class="card">${tit('note',`Anotações da semana · ${esc(name)}`,2)}
    <div class="row"><button data-act="sweek" data-d="-1" aria-label="Semana anterior">‹</button><b>${fmt(wk)} a ${fmt(iso(addDays(start,6)))}</b><button data-act="sweek" data-d="1" aria-label="Próxima semana">›</button></div>
@@ -505,11 +586,10 @@ function devolver(lista){
   }
 }
 
-const icone=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 function marcarTela(v){
   const nav=$('nav');
-  if(!nav.firstChild)nav.innerHTML=Object.entries(VIEWS).map(([k,[n,d]])=>`<a href="#${k}">${icone(d)}<span>${n}</span></a>`).join('');
-  for(const a of nav.children)a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  if(!nav.firstChild)nav.innerHTML=Object.entries(VIEWS).filter(([k])=>k!=='config').map(([k,[n,d]])=>`<a href="#${k}">${icone(d)}<span>${n}</span></a>`).join('');
+  for(const a of [...nav.children,$('ajustes')])a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
 }
 
 let quadro=0,pintando=false,diaPintado='';
@@ -586,13 +666,20 @@ const ACOES={
   menu:b=>setMenu(b.dataset.m),
   adiar:b=>{const x=get(b.dataset.id);if(x&&put({...x,due:iso(addDays(new Date(),1))}))toast('Passou para amanhã.')},
   mood:b=>{const x=diaDe(today());put({...x,ex:false,mood:x.mood===b.dataset.v?'':b.dataset.v})},
-  focar:()=>{if(!pomo.end)comecarOuPausar();showPomo(true);render()},
+  priorizar:b=>{
+    const x=get(b.dataset.id);if(!x)return;
+    const dia=diaDe(today()),p=tresPrios(dia),i=p.findIndex(v=>!v.text);
+    if(i<0)return toast('As 3 prioridades já estão preenchidas.');
+    p[i]={text:x.title,done:false};
+    if(put({...dia,prios:p,ex:false})){del(x.id);toast('Virou prioridade de hoje.')}
+  },
   preset:b=>{
     if(pomo.end)return toast('Pause ou zere o cronômetro antes de mudar.');
     pomo.left=0;pomo.mode='foco';savePomo();put({...cfg(),focus:+b.dataset.f,pause:+b.dataset.p});
   },
   pomopanel:()=>showPomo($('ppanel').hidden),
-  pomo:()=>{comecarOuPausar();render()},
+  pomo:()=>{comecarOuPausar();if(travado()){telaCheia();showPomo(false);toast('Foco iniciado. Use o app até o tempo acabar.')}render()},
+  telacheia:telaCheia,
   'pomo-reset':()=>{pomo.end=0;pomo.left=0;pomo.mode='foco';savePomo();render()},
   range:b=>{st.range=+b.dataset.n;st.week=0;render()},
   week:b=>{const d=+b.dataset.d;st.week=d?st.week+d:0;render()},
@@ -652,6 +739,18 @@ function saveField(el){
   else if(field==='obs'){const x=get(id);if(x&&(x.obs||'')!==val)keep({...x,ex:false,obs:val})}
   else if(field==='steptext'){const x=get(id);if(!x)return;const s=stepsOf(x).map(p=>({...p}));if(s[i]&&s[i].t!==val){s[i].t=val;keep({...x,ex:false,steps:s})}}
 }
+/* backup vem de fora: texto precisa ser texto e lista precisa ser lista, senão a tela quebra */
+const CAMPOS_TEXTO=['title','name','text','notes','date','due','time','start','end','doneAt','since','who','proj','tag','work','obs','why','avoid','plan','system','momento','level','role','parent','goal','amanha','bom','mood','menu'];
+function limparImportado(x){
+  const o={...x};
+  for(const k of CAMPOS_TEXTO)if(k in o&&typeof o[k]!=='string')o[k]=String(o[k]??'');
+  for(const k of ['steps','prios','works','areas'])if(k in o){
+    if(!Array.isArray(o[k]))delete o[k];
+    else if(o.k!=='review'&&k!=='prios')o[k]=o[k].filter(v=>v&&typeof v==='object');
+  }
+  if('log' in o&&(!o.log||typeof o.log!=='object'||Array.isArray(o.log)))o.log={};
+  return o;
+}
 const timers=new Map();
 const TEXT=['prio','plan','review','obs','steptext','day','gps'];
 view.addEventListener('input',e=>{
@@ -670,7 +769,7 @@ view.addEventListener('change',async e=>{
     try{
       const data=JSON.parse(await el.files[0].text());
       const list=data.items.filter(x=>x&&typeof x.k==='string'&&/^[\w.-]{1,80}$/.test(x.id)&&!/^\.+$/.test(x.id)&&(x.k!=='deadline'||typeof x.due==='string'));
-      list.forEach(x=>write(x.id,x));el.value='';render();toast(list.length+' itens importados.');
+      list.forEach(x=>write(x.id,limparImportado(x)));el.value='';render();toast(list.length+' itens importados.');
     }catch(err){toast('Arquivo inválido. Use um backup do Meu Rumo.')}
   }
 });
@@ -682,6 +781,7 @@ view.addEventListener('submit',e=>{
   if(kind==='block')o={...base,k:'block',title:v('bl-title'),date:v('bl-day'),start:v('bl-start'),end:v('bl-end'),work:v('bl-work')};
   if(kind==='task')o={...base,k:'task',title:v('tk-title'),quad:+v('tk-quad'),due:v('tk-due'),proj:v('tk-proj'),tag:v('tk-tag'),goal:v('tk-goal')};
   if(kind==='goal')o={...base,k:'goal',title:v('gl-title'),level:v('gl-level'),year:+v('gl-year'),parent:v('gl-parent'),role:v('gl-role'),start:today(),pct:0};
+  if(kind==='wait')o={...base,k:'wait',title:v('wt-title'),who:v('wt-who'),since:today(),done:false};
   if(kind==='habit')o={...base,k:'habit',name:v('hb-name'),momento:v('hb-mom'),log:{}};
   if(kind==='action'){const type=f.elements.kind.value,when=v('ac-date');o={...base,k:type,title:v('ac-title'),work:f.elements.work?.value||'',time:v('ac-time'),[type==='deadline'?'due':'date']:when};if(!when)return}
   if(kind==='step'){
@@ -700,6 +800,8 @@ view.addEventListener('submit',e=>{
     const id=uid(),usadas=works().map((w,i)=>Number.isInteger(w.c)?w.c:i%6),c=[0,1,2,3,4,5].find(n=>!usadas.includes(n))??works().length%6;$('nw-name').value='';st.work=id;st.newTab=false;put({...cfg(),works:[...works(),{id,name,c}]});return;
   }
   if(!o||!(o.title||o.name))return;
+  // "HH:MM" se compara como texto; o que foi digitado fica no formulário para corrigir
+  if(kind==='block'&&o.end&&o.end<=o.start)return toast('O fim precisa ser depois do começo.');
   if(!ready)return toast('Aguarde a sincronização terminar.');
   f.querySelectorAll('[data-draft]').forEach(x=>{if(x.matches('input:not([type=number])'))x.value=''});
   if(kind==='action'){st.open=o.id;if(st.work&&o.work!==st.work)st.work=''}
@@ -709,7 +811,7 @@ $('capture').addEventListener('submit',e=>{
   e.preventDefault();const title=$('cap').value.trim();if(!title)return;
   if(put({id:uid(),k:'task',title,quad:0})){$('cap').value='';toast('Anotado na caixa de entrada.')}
 });
-setInterval(()=>{
+function tique(){
   if(diaPintado&&diaPintado!==today())render();
   if(!pomo.end)return;
   if(pomoLeft()>0){renderPomo();return}
@@ -720,7 +822,8 @@ setInterval(()=>{
   toast(foco?'Foco concluído. Faça uma pausa.':'Pausa encerrada. Volte ao foco.');
   pomo.mode=foco?'pausa':'foco';pomo.end=0;pomo.left=0;savePomo();
   if(foco&&ready){const x=diaDe(fim);put({...x,ex:false,focusMin:(x.focusMin||0)+dur,sessions:(x.sessions||0)+1})}else render();
-},500);
+}
+setInterval(tique,500);
 $('ppanel').addEventListener('change',e=>{
   const{field}=e.target.dataset;if(!field)return;
   const n=Math.min(120,Math.max(1,Math.round(+e.target.value)||1));
@@ -733,11 +836,12 @@ render();boot();atalho();
 })();
 // menu flutuante e barra: abre, fecha e, no arco, segue o dedo (soltar abre a opção)
 (()=>{const btn=document.getElementById('vermenu'),nav=document.getElementById('nav'),corpo=document.body,raiz=document.documentElement;
-const ORDEM=['config','trabalho','habitos','metas','tarefas','semana'];
-let gesto=null,engole=false,solto=false;
+const ORDEM=['trabalho','habitos','metas','tarefas','semana','hoje'];
+let gesto=null,engole=false;
 const abrir=sim=>{corpo.classList.toggle('menu-oculto',!sim);btn.setAttribute('aria-expanded',sim)};
 const marcar=k=>{for(const a of nav.children)a.classList.toggle('sel',a.hash==='#'+k)};
-const atual=()=>marcar(ORDEM.includes(location.hash.slice(1))?location.hash.slice(1):'');
+// endereço vazio ou desconhecido é o Início; nos Ajustes nada fica marcado
+const atual=()=>{const h=location.hash.slice(1);marcar(ORDEM.includes(h)?h:h==='config'?'':'hoje')};
 const sob=e=>{const r=btn.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)*(raiz.dataset.lado==='dir'?-1:1),y=r.top+r.height/2-e.clientY,d=Math.hypot(x,y),a=Math.atan2(y,x)*180/Math.PI;
   return d>55&&d<290&&a>-16&&a<106?ORDEM[Math.max(0,Math.min(5,Math.round(a/18)))]:null};
 btn.addEventListener('click',()=>{abrir(corpo.classList.contains('menu-oculto'));atual()});

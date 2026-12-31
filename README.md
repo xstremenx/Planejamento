@@ -31,7 +31,7 @@ Não é preciso usar tudo. Comece pela tela **Hoje** e acrescente o resto quando
 
 | Tela | O que você faz nela |
 |---|---|
-| **Hoje** | Vê o resumo do dia: prioridades, compromissos, hábitos, o que vence ou atrasou, tempo de foco e o fechamento do dia. |
+| **Hoje** | Escreve as 3 prioridades, vê o que vence ou atrasou e os compromissos, guarda na **lista de espera** o que depende de alguém (e transforma em prioridade quando chegar a hora), marca os hábitos e fecha o dia. |
 | **Semana** | Olha 7 ou 3 dias, reserva horários, faz a revisão semanal e vê para onde vai o tempo reservado. |
 | **Tarefas** | Separa o que anotou em quatro grupos: fazer agora, agendar, delegar ou eliminar. Aceita prazo, projeto e etiqueta. |
 | **Metas** | Marca como estão as áreas da sua vida, cria metas da semana, de 90 dias ou do ano e acompanha se está no ritmo. |

@@ -20,15 +20,17 @@ mq.addEventListener('change',ajustaMenu);dedo.addEventListener('change',ajustaMe
 <body>
 <div class="fundo" aria-hidden="true"></div>
 <header class="top">
-<a class="brand" href="#hoje" title="Ir para Hoje"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d52d5"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="64" height="64" rx="19" fill="url(#lg)"/><path d="M15 49C28 50 24 37 34 37S40 36 41 35" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1 8.2"/><path d="M42 36C36 29.5 32 24.8 32 20a10 10 0 0120 0c0 4.8-4 9.5-10 16z" fill="#ffd166"/><circle cx="42" cy="20" r="4" fill="#4a46da"/><circle cx="15" cy="49" r="4.5" fill="#fff"/></svg><span class="nome">Meu Rumo</span></a>
-<span class="sync" id="sync" data-state="wait">Carregando…</span>
+<div class="esq"><a class="brand" href="#hoje" title="Ir para o Início"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d52d5"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="64" height="64" rx="19" fill="url(#lg)"/><path d="M15 49C28 50 24 37 34 37S40 36 41 35" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1 8.2"/><path d="M42 36C36 29.5 32 24.8 32 20a10 10 0 0120 0c0 4.8-4 9.5-10 16z" fill="#ffd166"/><circle cx="42" cy="20" r="4" fill="#4a46da"/><circle cx="15" cy="49" r="4.5" fill="#fff"/></svg><span class="nome">Meu Rumo</span></a>
+<span class="sync" id="sync" data-state="wait">Carregando…</span></div>
 <button type="button" class="relogio" id="pbtn" data-act="pomopanel" aria-expanded="false" aria-controls="ppanel" aria-label="Foco (Pomodoro)" title="Foco (Pomodoro)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2"/></svg><span>Foco</span><span id="ptime" hidden></span></button>
+<a class="ajustes" id="ajustes" href="#config" aria-label="Ajustes" title="Ajustes"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg><span>Ajustes</span></a>
 </header>
 <div class="ppanel" id="ppanel" role="dialog" aria-label="Foco (Pomodoro)" hidden>
 <div class="head"><h2>Foco (Pomodoro)</h2><span class="muted" id="pmode">Hora de focar</span></div>
 <div class="pring" id="pring"><span><span class="timer" id="pomo">25:00</span></span></div>
 <div class="row" role="group" aria-label="Duração pronta"><button type="button" data-act="preset" data-f="25" data-p="5">25 / 5</button><button type="button" data-act="preset" data-f="50" data-p="10">50 / 10</button></div>
 <div class="row"><button type="button" class="primary" data-act="pomo" id="pgo">Começar</button><button type="button" data-act="pomo-reset">Zerar</button></div>
+<div class="row" id="trv" hidden><p class="muted">Foco em andamento: use o aplicativo à vontade. Sair só quando o tempo acabar.</p><button type="button" id="trv-cheia" data-act="telacheia" hidden>Voltar à tela cheia</button><button type="button" id="trv-sair">Emergência: segure 5 segundos</button></div>
 <div class="row"><label class="f">Foco (min)<input type="number" min="1" max="120" id="cf" data-field="focus" value="25"></label><label class="f">Pausa (min)<input type="number" min="1" max="60" id="cp" data-field="pause" value="5"></label></div>
 <p class="muted" id="phoje"></p>
 </div>
@@ -41,6 +43,7 @@ mq.addEventListener('change',ajustaMenu);dedo.addEventListener('change',ajustaMe
 </main>
 </div>
 <div id="toast" role="status" hidden></div>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["overlay"]}</script>
 <div class="escolha" id="escolha" role="dialog" aria-modal="true" aria-labelledby="esc-tit" hidden><div class="caixa" tabindex="-1">
 <h2 id="esc-tit">Escolha o seu design</h2><p>Você pode trocar depois em Configurações.</p><div class="chips esc-tema" role="group" aria-label="Versão clara ou escura"><button type="button" class="chip" data-act="modo" data-m="claro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>Claro</button><button type="button" class="chip" data-act="modo" data-m="escuro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>Escuro</button></div>
 <div class="opcoes">
