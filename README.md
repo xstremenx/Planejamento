@@ -45,7 +45,7 @@ O **Foco**, no relógio do topo, é um cronômetro no método Pomodoro: um perí
 
 Na primeira vez, o aplicativo pergunta se você quer a versão clara ou a escura e qual menu prefere. Dá para trocar depois em **Configurações > Design do menu**.
 
-- **Arco:** um botão redondo abre o menu em meia-lua. No celular ele fica à esquerda e você pode arrastar o dedo até a opção. No computador fica à direita. Para voltar à tela Hoje, toque no ícone no topo.
+- **Arco:** um botão redondo abre o menu em meia-lua. Ele fica à direita, no celular e no computador, e no celular você pode arrastar o dedo até a opção. Para voltar à tela Hoje, toque no ícone no topo.
 - **Simples:** no celular, uma barra fixa embaixo. No computador, abas no topo.
 
 ## Onde ficam os seus dados
